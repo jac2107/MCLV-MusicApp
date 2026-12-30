@@ -59,3 +59,4 @@ ios/Flutter/Flutter.podspec
 
 # Archivos de sistema
 Thumbs.db
+*firebase-adminsdk*.json

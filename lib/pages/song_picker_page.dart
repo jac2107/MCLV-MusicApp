@@ -111,14 +111,16 @@ class _SongPickerPageState extends State<SongPickerPage>
   /// Aplica la transposición elegida (si hay) a una canción, devolviendo
   /// una copia nueva con el texto/tonalidad ya ajustados. La canción
   /// original en _adoracion/_alabanza/caché nunca se modifica.
-  Song _conTransposicionAplicada(Song song) {
+Song _conTransposicionAplicada(Song song) {
     final semitones = _transposiciones[song.title] ?? 0;
     if (semitones == 0) return song;
 
+    final tonalidadDestino = transposeKeyName(song.tonalidad, semitones);
+
     return Song(
       title: song.title,
-      text: transposeSongText(song.text, semitones),
-      tonalidad: transposeKeyName(song.tonalidad, semitones),
+      text: transposeSongText(song.text, semitones, tonalidadDestino: tonalidadDestino),
+      tonalidad: tonalidadDestino,
       tiempo: song.tiempo,
       status: song.status,
       instrument: song.instrument,

@@ -566,14 +566,16 @@ class _MedleyDetailPageState extends State<MedleyDetailPage> {
   /// Igual que _conTransposicionAplicada() en song_picker_page.dart: copia
   /// la canción con el texto/tonalidad ya transpuestos, sin tocar el
   /// objeto original.
-  Song _conTransposicionAplicada(Song song) {
+    Song _conTransposicionAplicada(Song song) {
     final semitones = _transposiciones[song.title] ?? 0;
     if (semitones == 0) return song;
 
+    final tonalidadDestino = transposeKeyName(song.tonalidad, semitones);
+
     return Song(
       title: song.title,
-      text: transposeSongText(song.text, semitones),
-      tonalidad: transposeKeyName(song.tonalidad, semitones),
+      text: transposeSongText(song.text, semitones, tonalidadDestino: tonalidadDestino),
+      tonalidad: tonalidadDestino,
       tiempo: song.tiempo,
       status: song.status,
       instrument: song.instrument,
@@ -669,7 +671,8 @@ class _MedleyDetailPageState extends State<MedleyDetailPage> {
                   final tonalidadMostrada = semitones == 0
                       ? song.tonalidad
                       : transposeKeyName(song.tonalidad, semitones);
-                  final textoTranspuesto = transposeSongText(song.text, semitones);
+                  final tonalidadDestino = transposeKeyName(song.tonalidad, semitones);
+                  final textoTranspuesto = transposeSongText(song.text, semitones, tonalidadDestino: tonalidadDestino);
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 28.0),

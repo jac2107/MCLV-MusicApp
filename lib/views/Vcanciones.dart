@@ -565,7 +565,7 @@ void dispose() {
   _tituloPdfController.dispose();
   super.dispose();
 }
-  List<TextSpan> parseLyrics(String text, Color chordColor, Color keywordColor, Color textColor) {
+List<TextSpan> parseLyrics(String text, Color chordColor, Color keywordColor, Color textColor, String tonalidad) {
     final String _suffix = r'(?:maj7|maj|min|dim7|dim|aug|sus\d*|add\d*|m7|m9|m6|m|[°+])?';
     final String _bassPart = r'(?:\/[A-G][#b]?' + _suffix + r'\d*)*';
     final String _chordUnit = r'[A-G][#b]?' + _suffix + r'\d*' + _bassPart;
@@ -579,7 +579,7 @@ void dispose() {
     );
 
     List<TextSpan> spans = [];
-
+final bool useSharps = _useSharpsForTransposedKey(tonalidad);
     for (var line in text.split('\n')) {
       final matches = <RegExpMatch>[
         ...keywordRegex.allMatches(line),
@@ -597,7 +597,7 @@ void dispose() {
         String rendered;
 
         if (chordRegex.hasMatch(token)) {
-          rendered = transposeChord(token);
+          rendered = transposeChord(token, useSharps);
           style = TextStyle(color: chordColor);
         } else {
           rendered = token;
@@ -617,46 +617,61 @@ void dispose() {
     return spans;
   }
 
-  String transposeChord(String chord) {
-    if (chord.contains('-')) {
-      return chord.split('-').map(transposeChord).join('-');
-    }
-
-    if (chord.contains('/')) {
-      return chord.split('/').map(transposeChord).join('/');
-    }
-
-    final m = RegExp(r'^([A-G][#b]?)(.*)$').firstMatch(chord);
-    if (m == null) return chord;
-    final root = m.group(1)!;
-    final suffix = m.group(2)!;
-
-    const sharpScale = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-    const flatScale = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-
-    int index = sharpScale.indexOf(root);
-    bool hadSharp = true;
-    if (index == -1) {
-      index = flatScale.indexOf(root);
-      hadSharp = false;
-    }
-    if (index == -1) return chord;
-
-    int newIndex = (index + transposeValue) % 12;
-    if (newIndex < 0) newIndex += 12;
-
-    List<String> outScale;
-    if (transposeValue > 0) {
-      outScale = sharpScale;
-    } else if (transposeValue < 0) {
-      outScale = flatScale;
-    } else {
-      outScale = hadSharp ? sharpScale : flatScale;
-    }
-
-    final newRoot = outScale[newIndex];
-    return '$newRoot$suffix';
+String transposeChord(String chord, bool useSharps) {
+  if (chord.contains('-')) {
+    return chord.split('-').map((c) => transposeChord(c, useSharps)).join('-');
   }
+
+  if (chord.contains('/')) {
+    return chord.split('/').map((c) => transposeChord(c, useSharps)).join('/');
+  }
+
+  final m = RegExp(r'^([A-G][#b]?)(.*)$').firstMatch(chord);
+  if (m == null) return chord;
+  final root = m.group(1)!;
+  final suffix = m.group(2)!;
+
+  const sharpScale = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const flatScale = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+  int index = sharpScale.indexOf(root);
+  if (index == -1) index = flatScale.indexOf(root);
+  if (index == -1) return chord;
+
+  int newIndex = (index + transposeValue) % 12;
+  if (newIndex < 0) newIndex += 12;
+
+  final outScale = useSharps ? sharpScale : flatScale;
+  return '${outScale[newIndex]}$suffix';
+}
+bool _useSharpsForTransposedKey(String tonalidadOriginal) {
+  final t = tonalidadOriginal.trim();
+  if (t.isEmpty) return true;
+
+  final m = RegExp(r'^([A-G][#b]?)(.*)$').firstMatch(t);
+  if (m == null) return true;
+  final root = m.group(1)!;
+  final rest = m.group(2)!;
+  final isMinor = rest == 'm';
+
+  const sharpScale = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const flatScale = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+  int index = sharpScale.indexOf(root);
+  if (index == -1) index = flatScale.indexOf(root);
+  if (index == -1) return true;
+
+  int newIndex = (index + transposeValue) % 12;
+  if (newIndex < 0) newIndex += 12;
+
+  if (isMinor) newIndex = (newIndex + 3) % 12; // relativa mayor
+
+  const useSharpsForMajorPitchClass = [
+    true, false, true, false, true, false,
+    true, true, false, true, false, true,
+  ];
+  return useSharpsForMajorPitchClass[newIndex];
+}
 
   void transpose(int semiTones) {
     setState(() {
@@ -1413,8 +1428,7 @@ void _updateYoutubePlayerVisibility() {
                                                   softWrap: false,
                                                   text: TextSpan(
                                                     style: TextStyle(fontSize: _lyricsFontSize, fontFamily: 'RobotoMono'),
-                                                    children: parseLyrics(
-                                                        cancion.text, secondaryColor, accentColor, lyricsTextColor),
+                                                    children: parseLyrics(cancion.text, secondaryColor, accentColor, lyricsTextColor, cancion.tonalidad),
                                                   ),
                                                 ),
                                               ),
